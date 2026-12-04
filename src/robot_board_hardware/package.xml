@@ -3,7 +3,7 @@
 <package format="3">
   <name>robot_board_hardware</name>
   <version>0.1.0</version>
-  <description>ROS2 Control hardware interface for robot board with mecanum wheels, arm servos, IMU, and GPIO</description>
+  <description>ROS2 Control hardware interface for robot board with mecanum wheels, arm servos</description>
   <maintainer email="user@todo.todo">user</maintainer>
   <license>Apache-2.0</license>
 

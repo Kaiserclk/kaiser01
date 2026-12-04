@@ -1,0 +1,130 @@
+### V0 位姿融合配置(备份, 2026-12-04 前的现行版) ###
+# 用途: 纯航位推算(无 SLAM)场景。切换: 把本文件内容复制到 ekf.yaml 并重启 kaiser-ekf。
+# 特点: 静止零漂(对陀螺温漂免疫), /odom 与 /odom_raw 完全一致; 航向=轮式 yaw。
+# 与现行 V1(速度融合+IMU yaw+方差切换)的取舍见 PROJECT_LOG.md。
+# 注意: 用本配置时建议把驱动 variance_switch 关掉(它对 V0 无害但无意义)。
+### SLAM 时代备用 EKF 配置(速度融合 + IMU yaw 相对, ROSbot XL 配方) ###
+# 用途: SLAM(cartographer/AMCL) 常驻后, 把本文件内容复制到 ekf.yaml 并重启 kaiser-ekf。
+# 与现行位姿融合版的取舍见 PROJECT_LOG.md §3 2026-12-03 条目。
+# 前提: 驱动参数 imu_fix_orientation: true(默认) —— DMP yaw 已修正到车体系。
+# 实测(2026-12-03 空旷场地): 静止 yaw 漂移 0.26°/min(DMP 水平), 旋转紧跟 IMU,
+# 往返回原 (+0.01,-0.01) m, vx 滞后 ~20 ms, 无跳变; /odom 与 /odom_raw 的
+# 航向分歧约 2%/转(DMP 刻度偏置), 由 SLAM 的 map->odom 吸收。
+### ekf config file ###
+ekf_filter_node:
+    ros__parameters:
+        frequency: 30.0
+        sensor_timeout: 0.5
+        two_d_mode: true
+        transform_time_offset: 0.0
+        transform_timeout: 0.5
+        print_diagnostics: false
+        debug: false
+        permit_corrected_publication: false
+        publish_acceleration: false
+        publish_tf: true
+        map_frame: map              # Defaults to "map" if unspecified
+        odom_frame: odom            # Defaults to "odom" if unspecified
+        base_link_frame: base_footprint  # Defaults to "base_link" if unspecified
+        world_frame: odom           # Defaults to the value of odom_frame if unspecified
+
+        odom0: /odom_raw
+        # V0 位姿融合: 轮式 x,y,yaw + vx,vy + 陀螺 yaw 角速度。航向基准 = 轮式(无漂移),
+        # 静止零漂(对陀螺零偏免疫), /odom 与 /odom_raw 完全一致。纯航位推算场景用本配置。
+        odom0_config: [true,  true,  false,
+                       false, false, true,
+                       true, true, false,
+                       false, false, false,
+                       false, false, false]
+        #        [x_pos   , y_pos    , z_pos,
+        #         roll    , pitch    , yaw,
+        #         x_vel   , y_vel    , z_vel,
+        #         roll_vel, pitch_vel, yaw_vel,
+        #         x_accel , y_accel  , z_accel]
+        odom0_queue_size: 2
+
+
+        odom0_differential: false
+        odom0_relative: false
+        odom0_pose_use_child_frame: false
+        odom0_pose_rejection_threshold: 5.0
+        # 门限单位是 σ(filter_base.cpp: d² ≥ n_sigmas² 即整帧丢弃)。1.0 等于"超过 1σ 就丢帧",
+        # 加减速瞬态会有约 1/3 正常帧被丢 → 速度滞后, 与 12-01 imu0 0.8 的问题同一类。
+        # 对齐 imu0 放宽到 3σ; 参考 yahboom M1 用 5.0。
+        odom0_twist_rejection_threshold: 3.0
+        imu0: /imu/data
+        imu0_config: [false, false, false,
+                      false,  false,  false,
+                      false, false, false,
+                      false,  false,  true,
+                      false,  false,  false]
+        imu0_differential: false
+        imu0_relative: true
+        imu0_queue_size: 5
+        # 注: imu0_config 不融合姿态, imu0_pose_rejection_threshold 不生效, 已删(2026-12-02)。
+        # 门限单位是 σ。0.8σ 太严: 角速度协方差只有 2e-4, 正常转弯的 0.1~0.4 rad/s 突变会被判为
+        # 离群而整帧丢弃, 结果是 /odom 的角速度滞后 1 s 以上。放到 3σ 仍能挡异常尖峰。
+        imu0_twist_rejection_threshold: 3.0
+        imu0_linear_acceleration_rejection_threshold: 0.8  # 未融合加速度, 不生效
+
+        # [ADVANCED] Some IMUs automatically remove acceleration due to gravity, and others don't. If yours doesn't, please set
+        # this to true, and *make sure* your data conforms to REP-103, specifically, that the data is in ENU frame.
+        imu0_remove_gravitational_acceleration: false
+
+        use_control: false
+
+        # Whether the input (assumed to be cmd_vel) is a geometry_msgs/Twist or geometry_msgs/TwistStamped message. Defaults to
+        # false.
+        stamped_control: false
+
+        # The last issued control command will be used in prediction for this period. Defaults to 0.2.
+        control_timeout: 0.2
+
+        # Which velocities are being controlled. Order is vx, vy, vz, vroll, vpitch, vyaw.
+        control_config: [true, false, false, false, false, true]
+
+        # Places limits on how large the acceleration term will be. Should match your robot's kinematics.
+        acceleration_limits: [1.3, 0.0, 0.0, 0.0, 0.0, 3.4]
+
+        # Acceleration and deceleration limits are not always the same for robots.
+        deceleration_limits: [1.3, 0.0, 0.0, 0.0, 0.0, 4.5]
+
+        # If your robot cannot instantaneously reach its acceleration limit, the permitted change can be controlled with these
+        # gains
+        acceleration_gains: [0.8, 0.0, 0.0, 0.0, 0.0, 0.9]
+
+        # If your robot cannot instantaneously reach its deceleration limit, the permitted change can be controlled with these
+        # gains
+        deceleration_gains: [1.0, 0.0, 0.0, 0.0, 0.0, 1.0]
+
+        process_noise_covariance: [0.05, 0.0,    0.0,    0.0,    0.0,    0.0,    0.0,     0.0,     0.0,    0.0,    0.0,    0.0,    0.0,    0.0,    0.0,
+                                   0.0,    0.05, 0.0,    0.0,    0.0,    0.0,    0.0,     0.0,     0.0,    0.0,    0.0,    0.0,    0.0,    0.0,    0.0,
+                                   0.0,    0.0,    0.06, 0.0,    0.0,    0.0,    0.0,     0.0,     0.0,    0.0,    0.0,    0.0,    0.0,    0.0,    0.0,
+                                   0.0,    0.0,    0.0,    0.03, 0.0,    0.0,    0.0,     0.0,     0.0,    0.0,    0.0,    0.0,    0.0,    0.0,    0.0,
+                                   0.0,    0.0,    0.0,    0.0,    0.03, 0.0,    0.0,     0.0,     0.0,    0.0,    0.0,    0.0,    0.0,    0.0,    0.0,
+                                   0.0,    0.0,    0.0,    0.0,    0.0,    0.06, 0.0,     0.0,     0.0,    0.0,    0.0,    0.0,    0.0,    0.0,    0.0,
+                                   0.0,    0.0,    0.0,    0.0,    0.0,    0.0,    0.025, 0.0,     0.0,    0.0,    0.0,    0.0,    0.0,    0.0,    0.0,
+                                   0.0,    0.0,    0.0,    0.0,    0.0,    0.0,    0.0,     0.025, 0.0,    0.0,    0.0,    0.0,    0.0,    0.0,    0.0,
+                                   0.0,    0.0,    0.0,    0.0,    0.0,    0.0,    0.0,     0.0,     0.04, 0.0,    0.0,    0.0,    0.0,    0.0,    0.0,
+                                   0.0,    0.0,    0.0,    0.0,    0.0,    0.0,    0.0,     0.0,     0.0,    0.01, 0.0,    0.0,    0.0,    0.0,    0.0,
+                                   0.0,    0.0,    0.0,    0.0,    0.0,    0.0,    0.0,     0.0,     0.0,    0.0,    0.01, 0.0,    0.0,    0.0,    0.0,
+                                   0.0,    0.0,    0.0,    0.0,    0.0,    0.0,    0.0,     0.0,     0.0,    0.0,    0.0,    0.02, 0.0,    0.0,    0.0,
+                                   0.0,    0.0,    0.0,    0.0,    0.0,    0.0,    0.0,     0.0,     0.0,    0.0,    0.0,    0.0,    0.01, 0.0,    0.0,
+                                   0.0,    0.0,    0.0,    0.0,    0.0,    0.0,    0.0,     0.0,     0.0,    0.0,    0.0,    0.0,    0.0,    0.01, 0.0,
+                                   0.0,    0.0,    0.0,    0.0,    0.0,    0.0,    0.0,     0.0,     0.0,    0.0,    0.0,    0.0,    0.0,    0.0,    0.015]
+
+        initial_estimate_covariance: [1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
+                                    0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
+                                    0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
+                                    0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
+                                    0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
+                                    0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
+                                    0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
+                                    0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
+                                    0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
+                                    0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0,
+                                    0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0,
+                                    0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0,
+                                    0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0,
+                                    0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0,
+                                    0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0]

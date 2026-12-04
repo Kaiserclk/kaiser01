@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# `ros2 run chassis_driver arm_limit_test [--raw] [--rate 2]`
+# 只是 tools/arm_limit_test.py 的包装, 免得记绝对路径。
+set -euo pipefail
+
+PREFIX="$(ros2 pkg prefix chassis_driver 2>/dev/null || true)"
+if [ -z "$PREFIX" ]; then
+    echo "找不到 chassis_driver, 先 source 工作空间: source ~/kaiser01/install/setup.bash" >&2
+    exit 1
+fi
+
+TARGET="$PREFIX/share/chassis_driver/tools/arm_limit_test.py"
+if [ ! -f "$TARGET" ]; then
+    echo "找不到 $TARGET (重新 colcon build 一下?)" >&2
+    exit 1
+fi
+
+exec python3 "$TARGET" "$@"

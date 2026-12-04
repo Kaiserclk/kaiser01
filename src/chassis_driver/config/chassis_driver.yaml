@@ -1,0 +1,106 @@
+# chassis_driver 参数
+#
+# 单位约定: 长度 m, 角度 rad(cmd_vel/trajectory) 或 deg(机械臂标定参数),
+# 速度 m/s, 角速度 rad/s。固件协议内部是 mm/s、mrad/s、0.1°, 转换在驱动里做。
+chassis_driver:
+  ros__parameters:
+    # ---------------- 串口 ----------------
+    port: /dev/rrc_uart          # udev 软链接, 见 docs/99-robot-board-serial.rules
+    baud: 1000000                # CDC ACM 实际不看波特率, 但必须与固件一致
+    request_timeout_ms: 200      # 一帧请求-应答超时
+
+    # 把本机 IP 发给固件, 显示在 OLED 首页第一行。空 = 自动取默认路由网口的地址。
+    host_ip: ""
+    host_ip_period: 60.0         # 重发周期(秒)
+
+    # ---------------- 坐标系 ----------------
+    odom_frame: odom
+    base_frame: base_footprint
+    imu_frame: base_link   # 固件已把 IMU 数据转到车体系, 不能再套 imu_link 的 180° 安装旋转
+    # 是否由本节点发布 odom->base_footprint。
+    # 用 robot_localization 时保持 false: EKF 是唯一的 TF owner, 否则会出现两个
+    # 发布者交替覆盖, RViz 里表现为位姿抖动 / TF_REPEATED_DATA。
+    # 底座默认配 EKF(kaiser-ekf.service), 故默认 false; 单独调试无 EKF 时可临时 true。
+    publish_odom_tf: false
+
+    # ---------------- 轮子几何 ----------------
+    # 实测轮径 96.5 mm; 若走 1 m 里程计差 1%, 优先调 wheel_linear_scale。
+    wheel_radius: 0.04825
+    wheel_separation_x: 0.195    # 前后轮距(轴距)
+    wheel_separation_y: 0.2242   # 左右轮距(轮距, 取 URDF 轮心距)
+    wheel_ticks_per_rev: 3960.0  # 11 PPR x 4 倍频 x 90 减速比
+    wheel_linear_scale: 1.0
+
+    # 运动学角色顺序固定为 [FL, FR, RL, RR], 这里给出每个角色对应的电机下标。
+    # 板上接口顺序是 M1=FL, M2=RL, M3=FR, M4=RR(按左右两列编号), 所以是 {0,2,1,3}。
+    wheel_role_to_motor: [0, 2, 1, 3]
+    wheel_sign: [1.0, 1.0, 1.0, 1.0]
+    wheel_joint_names:
+      - wheel_left_front_joint
+      - wheel_right_front_joint
+      - wheel_left_back_joint
+      - wheel_right_back_joint
+
+    # ---------------- 机械臂 ----------------
+    arm_enabled: true
+    # 舵机复位后默认掉扭矩, 机械臂会自由下垂。true = 启动即上扭矩保持姿态;
+    # 手上机械臂还没装好时先设 false, 免得夹人。
+    arm_torque_on_start: true
+    arm_joint_names: [arm_joint1, arm_joint2, arm_joint3, arm_joint4, arm_joint5, arm_joint6]
+    # 节点侧软限位(度)。固件也会夹紧, 但那是静默的; 这里越界直接拒绝轨迹,
+    # MoveIt 才能看到真实的失败原因。固件标定改了之后要同步这里。
+    arm_min_deg: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+    arm_max_deg: [240.0, 240.0, 240.0, 240.0, 240.0, 240.0]
+    arm_action_name: arm_controller/follow_joint_trajectory
+
+    # ---------------- 一键对零 (~/arm/zero) ----------------
+    # 摆成"竖直 + 夹爪闭合"后调一次, 6 个关节此刻都变 0°。
+    zero:
+      # 你的机械臂舵机转向和 URDF 相反, 所以臂关节跨度取负 (角度随 raw 增大而减小)
+      arm_invert: true
+      arm_span_deg: 240.0        # 舵机与关节 1:1: 0..1000 raw = 240°
+      # 夹爪只走 90°, 用"闭合点往外 raw_travel 个计数"这一段, 而不是整程 240°
+      gripper_span_deg: 90.0
+      # 实测: 闭合 raw=616, 全开 raw=91 -> 行程 525 个计数 (连杆 1.4:1, 不是 1:1)
+      gripper_raw_travel: 525.0
+      gripper_invert: true       # 张开时 raw 变小 (616 -> 91)
+      dry_run: false             # true = 只算不写, 先看会写成什么
+    # 话题直接控关节(手动/调试用): sensor_msgs/JointState, position 单位 rad
+    arm_cmd_topic: arm_joint_command
+    arm_cmd_speed_dps: 30.0      # 话题没带 velocity 时用的角速度
+
+    # 启动后机械臂初始化姿态(角度, 与 arm_min/max_deg 同约定, 0°=标定零位"竖直+夹爪闭合")。
+    # arm_init_on_start=true 时, 上扭矩后按 arm_init_speed_dps 缓慢运动到该姿态。
+    # ⚠ 开机会运动机械臂: 务必确认姿态安全、周围净空; 不确定时先设 arm_init_on_start: false。
+    arm_init_on_start: true
+    arm_init_pose_deg: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+    arm_init_speed_dps: 30.0
+
+    # ---------------- 底盘控制 ----------------
+    cmd_vel_topic: cmd_vel
+    use_stamped_vel: false
+    cmd_vel_timeout: 0.5         # 超过该时间没有新指令就归零
+    max_vx: 0.8
+    max_vy: 0.8
+    max_wz: 4.0
+    cmd_vel_rate: 20.0           # 下发 0x30 的频率, 同时喂固件看门狗
+    joint_states_rate: 20.0
+
+    # ---------------- 使能 / 上报 ----------------
+    # 固件上电即使能, cmd_vel 无需先使能即可运动; ~/motors_enable 仍可显式关/开
+    # (关电机用于标定互锁或临时停机)。motor_timeout_ms 配置固件通信超时。
+    motor_timeout_ms: 1000       # 固件侧主机通信超时, 到点自动停车 (与固件默认一致)
+    stream_imu_hz: 100
+    stream_wheel_hz: 100
+    stream_arm_hz: 50
+    stream_status_hz: 10
+    arm_scan_hz: 10              # 舵机回读扫描频率, 6 关节 10 Hz = 60 次/s
+
+    # ---- 移动/静止方差切换(2026-12-03): 静止时钉死轮速+撤掉漂移中的 IMU yaw 锚 ----
+    # 配合 EKF 速度融合配置(ekf.velocity_imu_yaw.yaml)使用; 静止零漂, 运动恢复正常融合。
+    variance_switch: true
+    static_frames: 25        # 连续 25 帧(100 Hz)tick 增量为 0 判静止
+    static_ramp_s: 0.5       # 切换渐变
+    static_wheel_twist_var: 0.000001
+    static_gyro_var: 0.05
+    static_imu_yaw_var: 1000000000.0

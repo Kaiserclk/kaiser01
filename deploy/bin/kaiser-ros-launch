@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# kaiser-ros-launch: source ROS 2 Humble + workspace, set DDS env, exec ros2 launch.
+# Usage: kaiser-ros-launch <package> <launch_file> [launch args...]
+set -eo pipefail
+
+ROS_SETUP=/opt/ros/humble/setup.bash
+WS_SETUP="${KAISER_WS:-/home/sunrise/kaiser01}/install/local_setup.bash"
+
+# ROS setup.bash 引用未定义变量(AMENT_TRACE_SETUP_FILES), 不能开 -u
+source "$ROS_SETUP"
+source "$WS_SETUP"
+
+export RMW_IMPLEMENTATION=rmw_cyclonedds_cpp
+export ROS_DOMAIN_ID=10
+export CYCLONEDDS_URI=file:///home/sunrise/.config/cyclonedds/cyclonedds.xml
+
+exec ros2 launch "$@"

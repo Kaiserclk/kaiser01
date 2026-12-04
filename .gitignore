@@ -1,4 +1,71 @@
+# ================= ROS 工作区 =================
 log/
 install/
 build/
-.qoder
+firmware/build*/
+firmware/backup/
+
+# ================= 资料 / 笔记(不入库) =================
+控制板资料/
+docs/
+.qoder/
+
+# ================= Python 缓存 =================
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+*.egg-info/
+
+# ================= C/C++/CMake 编译产物 =================
+*.o
+*.obj
+*.a
+*.so
+*.so.*
+*.d
+*.elf
+*.hex
+*.map
+*.lst
+*.su
+CMakeCache.txt
+CMakeFiles/
+cmake_install.cmake
+compile_commands.json
+*.ninja
+.ninja_*
+.ccache/
+
+# ================= 运行 / 录制 =================
+*.log
+.ros/
+rosbag2_*/
+*.bag
+*.db3
+*.mcap
+
+# ================= 编辑器 / 系统 =================
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+
+# ================= 临时文件 / 备份 =================
+*.tmp
+*.bak
+*_bak
+*.orig
+*.rej
+
+# ================= 生成代码(protobuf) =================
+*.pb.cc
+*.pb.h
+*.pb.py
+*_pb2.py
+*_pb2_grpc.py
+PROJECT_LOG.md
+开发问题汇总.md
+README.md

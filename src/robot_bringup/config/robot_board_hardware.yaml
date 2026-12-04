@@ -4,7 +4,8 @@
 # (in robot_board_system_interface.cpp on_configure). generate_parameter_library's
 # ParamListener declares these parameters on that node, so the section key below
 # MUST match the node name. This file must be passed to the ros2_control_node
-# process (see robot_control.launch.py); the internal node inherits the
+# process (legacy ros2_control path; robot_control.launch.py has been removed in
+# favor of the chassis_driver gateway); the internal node inherits the
 # --params-file argument from the process.
 #
 # These override the defaults compiled into robot_board_hardware. Omit this file

@@ -1,0 +1,11 @@
+# 修改一个关节的标定 (0x47 ARM_CONFIG)。立即生效, Flash 写入在固件后台排队完成。
+# 固件在电机使能时拒绝写入(擦除扇区会卡住控制环), 先调用 ~/motors_enable false。
+uint8 joint          # 关节号 0..5
+uint8 servo_id       # 总线舵机 ID
+int16 raw_min        # 原始位置量程下限 0..1000
+int16 raw_max        # 原始位置量程上限 0..1000
+float32 deg_min      # raw_min 对应的角度(度), 允许 deg_min > deg_max 表示反装
+float32 deg_max      # raw_max 对应的角度(度)
+---
+bool success
+string message

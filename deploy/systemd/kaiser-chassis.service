@@ -1,0 +1,19 @@
+[Unit]
+Description=Kaiser chassis driver + robot_state_publisher (base)
+Documentation=file:///home/sunrise/kaiser01/deploy/README.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=sunrise
+Group=sunrise
+Environment=HOME=/home/sunrise
+ExecStart=/usr/local/bin/kaiser-ros-launch robot_bringup chassis_driver.launch.py
+Restart=always
+RestartSec=3
+KillMode=control-group
+TimeoutStopSec=20
+
+[Install]
+WantedBy=kaiser-base.target

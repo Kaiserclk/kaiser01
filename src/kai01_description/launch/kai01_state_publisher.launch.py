@@ -2,8 +2,9 @@ import os
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument
-from launch.substitutions import LaunchConfiguration,Command
+from launch.substitutions import LaunchConfiguration,Command,FindExecutable
 from launch_ros.actions import Node
+from launch_ros.parameter_descriptions import ParameterValue
 from launch.conditions import IfCondition
 
 def generate_launch_description():
@@ -21,7 +22,11 @@ def generate_launch_description():
 
     urdf = os.path.join(get_package_share_directory('kai01_description'),'urdf',urdf_file_name)
     rviz_config_file = os.path.join(get_package_share_directory('kai01_description'),'rviz','display.rviz')
-    robot_description = Command(['xacro ', urdf])
+    # 必须显式声明为字符串参数，否则 URDF 会被误当 YAML 解析而报错
+    robot_description = ParameterValue(
+        Command([FindExecutable(name='xacro'), ' ', urdf]),
+        value_type=str,
+    )
 
     joint_state_publisher_node = Node(
         package='joint_state_publisher',

@@ -1,0 +1,9 @@
+# 读取关节的原始位置(0x46 ARM_GET)。设中位/标定时用来确认舵机真实返回值。
+uint8 joint          # 关节号 0..5, 0xFF = 全部
+---
+bool success
+string message
+uint8[] joints
+int16[] raw
+float32[] deg
+bool[] valid

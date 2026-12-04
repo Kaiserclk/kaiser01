@@ -1,0 +1,18 @@
+# 把"关节当前姿态"定义成指定角度(设零点/中位), 用来对齐 URDF 的关节定义。
+#
+# 固件里没有单独的"零点"寄存器, 只有一条 raw -> 角度的两点直线:
+#   想让当前姿态 = deg, 只需把这条线平移(并可选地改比例)使 raw_now 落在 deg 上。
+#
+# 前提: 电机必须关闭(固件在电机使能时拒绝写 Flash), 机械臂最好已掉扭矩并手摆到位。
+uint8 joint          # 关节号 0..5
+float32 deg          # 当前姿态应该对应的角度(度), URDF 零位就是 0
+float32 span_deg     # 整个 raw 量程对应的角度跨度(度); 0 = 保持当前跨度不动
+                     # 例: 舵机与关节 1:1 时给 240; 方向相反给 -240
+---
+bool success
+string message
+int16 raw_now        # 本次读到的原始位置
+int16 raw_min        # 写入后的映射
+int16 raw_max
+float32 deg_min
+float32 deg_max

@@ -1,0 +1,6 @@
+# 查询固件标定存储状态 (0x4D ARM_CFG_STATUS)
+---
+bool pending           # 标定改动还在等写 Flash
+int8 last_save_result  # 0=成功, <0=失败; -99=查询无应答
+uint8 scan_hz          # 后台回读扫描频率
+uint8 joint_count      # 已配置关节数

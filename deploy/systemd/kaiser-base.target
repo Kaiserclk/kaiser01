@@ -1,0 +1,7 @@
+[Unit]
+Description=Kaiser base (chassis driver + EKF)
+Documentation=file:///home/sunrise/kaiser01/deploy/README.md
+Wants=kaiser-chassis.service kaiser-ekf.service
+
+[Install]
+WantedBy=multi-user.target

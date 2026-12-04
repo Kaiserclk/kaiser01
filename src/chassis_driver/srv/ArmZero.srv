@@ -1,0 +1,18 @@
+# 在"机械臂竖直、夹爪闭合"的姿态下调用一次: 让 6 个关节此刻都读 0°, 与 URDF 对齐。
+#
+# 跨度/方向不在这里传, 由节点参数 zero.* 决定(可 ros2 param set 在线改):
+#   zero.arm_invert           true = 臂关节方向与舵机相反(模型和实际反向时必须 true)
+#   zero.arm_span_deg         臂关节整个 raw 量程的角度跨度, 默认 240
+#   zero.gripper_span_deg     夹爪全行程角度, 默认 90
+#   zero.gripper_raw_travel   夹爪全行程对应的 raw 计数, 默认 375 (=90/0.24)
+#   zero.gripper_invert       夹爪张开时 raw 变小则 true
+#   zero.dry_run              只算不写, 先看会写成什么
+#
+# 前提: 先关电机(固件在电机使能时拒绝写 Flash), 机械臂已掉扭矩并手摆到位。
+---
+bool success
+string message
+uint8 count
+int16[] raw_now
+float32[] deg_min
+float32[] deg_max
